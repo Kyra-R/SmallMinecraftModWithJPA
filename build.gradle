@@ -1,0 +1,156 @@
+plugins {
+	id 'fabric-loom' version "${loom_version}"
+	id 'maven-publish'
+	id 'com.google.protobuf' version '0.9.4'
+}
+
+group 'org.example'
+version '1.0-SNAPSHOT'
+
+base {
+	archivesName = project.archives_base_name
+}
+
+repositories {
+	// Add repositories to retrieve artifacts from in here.
+	// You should only use this when depending on other mods because
+	// Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
+	// See https://docs.gradle.org/current/userguide/declaring_repositories.html
+	// for more information about repositories.
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"testmod" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+
+}
+
+def embedLibs = [
+		"org.hibernate.orm:hibernate-core:6.1.7.Final",
+		"org.jboss.logging:jboss-logging:3.5.3.Final",
+		"org.postgresql:postgresql:42.6.0",
+
+
+		'org.springframework.data:spring-data-jpa:3.2.4',
+		'org.springframework.data:spring-data-commons:3.5.0',
+		'org.springframework:spring-tx:6.1.12',
+		'org.springframework:spring-orm:6.1.12',
+		'org.springframework:spring-jdbc:6.1.12',
+
+		'org.springframework:spring-expression:6.1.20',
+
+		'org.springframework:spring-core:6.1.20',
+		'org.springframework:spring-context:6.1.20',
+		'org.springframework:spring-beans:6.1.20',
+		'org.springframework:spring-aop:6.1.12'
+]
+
+configurations {
+	embed
+	implementation.extendsFrom(embed)
+}
+
+dependencies {
+	// To change the versions see the gradle.properties file
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	// Fabric API. This is technically optional, but you probably want it anyway.
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+
+	implementation 'jakarta.persistence:jakarta.persistence-api:3.0.0'
+
+	implementation 'org.hibernate.orm:hibernate-core:6.1.7.Final'
+
+	implementation "org.postgresql:postgresql:42.6.0"
+
+	implementation "com.google.protobuf:protobuf-java:3.25.3"
+
+	implementation 'org.jboss.logging:jboss-logging:3.5.3.Final'
+
+	include "com.google.protobuf:protobuf-java:3.25.3"
+
+	embed embedLibs
+
+}
+
+
+
+protobuf {
+	protoc {
+		artifact = "com.google.protobuf:protoc:3.25.3"
+	}
+	generateProtoTasks {
+		all().each { task ->
+			task.builtins {
+				java { }
+			}
+		}
+	}
+}
+
+processResources {
+	inputs.property "version", project.version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": inputs.properties.version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 21
+}
+
+java {
+	// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
+	// if it is present.
+	// If you remove this line, sources will not be generated.
+	withSourcesJar()
+
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
+}
+
+
+
+jar {
+	inputs.property "archivesName", project.base.archivesName
+
+
+	from("LICENSE") {
+		rename { "${it}_${inputs.properties.archivesName}"}
+	}
+
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+	from {
+		configurations.embed.collect { it.isDirectory() ? it : zipTree(it) }
+	}
+
+	exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
+}
+
+// configure the maven publication
+publishing {
+	publications {
+		create("mavenJava", MavenPublication) {
+			artifactId = project.archives_base_name
+			from components.java
+		}
+	}
+
+	// See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
+	repositories {
+		// Add repositories to publish to here.
+		// Notice: This block does NOT have the same function as the block in the top level.
+		// The repositories here will be used for publishing your artifact, not for
+		// retrieving dependencies.
+	}
+}
